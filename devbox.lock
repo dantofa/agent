@@ -1,0 +1,29 @@
+{
+  "lockfile_version": "1",
+  "packages": {
+    "github:NixOS/nixpkgs/nixpkgs-unstable": {
+      "last_modified": "2026-08-22T02:12:10Z",
+      "resolved": "github:NixOS/nixpkgs/a831408e6378bc02ebf8cc09b52c96ca86f6bab4?lastModified=1787364730"
+    },
+    "github:dantofa/platform#cluster-just": {
+      "last_modified": "2026-08-24T01:41:49Z",
+      "resolved": "github:dantofa/platform/8fd219b491e827400fa4ee7fac4a15ef3a93a71f?lastModified=1787535709#cluster-just"
+    },
+    "github:dantofa/platform#cluster-toolchain": {
+      "last_modified": "2026-08-24T01:41:49Z",
+      "resolved": "github:dantofa/platform/8fd219b491e827400fa4ee7fac4a15ef3a93a71f?lastModified=1787535709#cluster-toolchain"
+    },
+    "github:dantofa/platform#default": {
+      "last_modified": "2026-08-24T01:41:49Z",
+      "resolved": "github:dantofa/platform/8fd219b491e827400fa4ee7fac4a15ef3a93a71f?lastModified=1787535709#default"
+    },
+    "github:dantofa/platform#skills": {
+      "last_modified": "2026-08-24T01:41:49Z",
+      "resolved": "github:dantofa/platform/8fd219b491e827400fa4ee7fac4a15ef3a93a71f?lastModified=1787535709#skills"
+    },
+    "github:dantofa/platform#trivyignore-base": {
+      "last_modified": "2026-08-24T01:41:49Z",
+      "resolved": "github:dantofa/platform/8fd219b491e827400fa4ee7fac4a15ef3a93a71f?lastModified=1787535709#trivyignore-base"
+    }
+  }
+}
