@@ -1,0 +1,12 @@
+---
+# dantofa.dev/tenant opts into the platform's Kyverno baseline (restricted Pod Security,
+# requests + memory limit, no :latest). CNPG's instance pods comply.
+# ate.dev/api-access lets this namespace through Agent Substrate's default-deny
+# NetworkPolicy on its API server; without it the kagent controller fails at startup.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agent
+  labels:
+    dantofa.dev/tenant: agent
+    ate.dev/api-access: "true"

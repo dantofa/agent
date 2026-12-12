@@ -6,3 +6,9 @@
 .claude/skills/dantofa-platform/
 .devbox/
 .claude/settings.local.json
+.kubeconfig
+node_modules/
+.wrangler/
+.cloudflare/
+.dev.vars
+.cache/

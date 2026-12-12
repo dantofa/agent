@@ -1,0 +1,26 @@
+---
+# Agent Substrate (ate-system): the sandbox runtime kagent 1.0 dials at startup. Separate
+# from `agent` because it needs the database roles that root sets up. The identity pools
+# and the API auth ConfigMap are not Flux-managed: `just substrate-bootstrap` creates them
+# (kubectl-ate generates keys), and it runs before this root in `just deploy`.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: agent-substrate
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 20m
+  path: ./flux/agent-substrate
+  prune: true
+  wait: true
+  dependsOn:
+    - name: agent
+  sourceRef:
+    kind: OCIRepository
+    name: agent
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars

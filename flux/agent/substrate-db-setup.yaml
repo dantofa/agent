@@ -1,0 +1,134 @@
+---
+# Agent Substrate's schema in the same `kagent` database (kagent and Substrate each own a
+# schema there). Same shape as kagent-db-setup.yaml; the ate-system copies of these
+# connection strings come from agent-substrate (an ESO Kubernetes store reads this Secret).
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: substrate-db-login
+  namespace: agent
+spec:
+  length: 32
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: substrate-db-logins
+  namespace: agent
+spec:
+  refreshInterval: "0"
+  target:
+    name: substrate-db-logins
+    template:
+      engineVersion: v2
+      data:
+        ownerPassword: "{{ .ownerPassword }}"
+        readWritePassword: "{{ .readWritePassword }}"
+        # sslmode=require: Substrate cannot mount a CA file, so it cannot verify CNPG's
+        # private CA; the connection is still encrypted.
+        ownerConnectionString: "postgresql://substrate_owner_user:{{ .ownerPassword }}@kagent-db-rw.agent.svc:5432/kagent?sslmode=require"
+        readWriteConnectionString: "postgresql://substrate_readwrite_user:{{ .readWritePassword }}@kagent-db-rw.agent.svc:5432/kagent?sslmode=require"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: substrate-db-login
+      rewrite:
+        - regexp:
+            source: password
+            target: ownerPassword
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: substrate-db-login
+      rewrite:
+        - regexp:
+            source: password
+            target: readWritePassword
+---
+# setup.sql from kagent-dev/substrate v1.0.0 (pkg/postgressetup), run as the superuser.
+# Safe to re-run: it converges roles and resets passwords.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: substrate-db-setup
+  namespace: agent
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
+spec:
+  backoffLimit: 20
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 26
+        runAsGroup: 26
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: psql
+          image: ghcr.io/cloudnative-pg/postgresql:17.11-202609281634-standard-trixie
+          command:
+            - bash
+            - -c
+            - |
+              set -euo pipefail
+              until pg_isready -q; do sleep 2; done
+              psql --no-psqlrc --set=ON_ERROR_STOP=1 --single-transaction \
+                --set=substrate_schema=substrate \
+                --set=substrate_owner_role=substrate_owner \
+                --set=substrate_owner_user=substrate_owner_user \
+                --set=substrate_owner_password="$OWNER_PASSWORD" \
+                --set=substrate_readwrite_role=substrate_readwrite \
+                --set=substrate_readwrite_user=substrate_readwrite_user \
+                --set=substrate_readwrite_password="$READWRITE_PASSWORD" \
+                --file=/setup/substrate-setup.sql
+          env:
+            - name: PGHOST
+              value: kagent-db-rw
+            - name: PGDATABASE
+              value: kagent
+            - name: PGUSER
+              value: postgres
+            - name: PGSSLMODE
+              value: require
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kagent-db-superuser
+                  key: password
+            - name: OWNER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: substrate-db-logins
+                  key: ownerPassword
+            - name: READWRITE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: substrate-db-logins
+                  key: readWritePassword
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: setup
+              mountPath: /setup
+      volumes:
+        - name: setup
+          configMap:
+            name: substrate-db-setup-sql

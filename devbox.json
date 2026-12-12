@@ -1,9 +1,15 @@
 {
   "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/0.18.0/.schema/devbox.schema.json",
   "include": ["github:dantofa/platform?dir=devbox"],
-  "packages": [],
+  "packages": [
+    "shellcheck@latest",
+    "yamllint@latest",
+    "actionlint@latest",
+    "hadolint@latest",
+    "kubeconform@latest"
+  ],
   "shell": {
     "init_hook": [],
-    "scripts": {}
+    "scripts":   {}
   }
 }

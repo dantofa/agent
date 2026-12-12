@@ -1,0 +1,10 @@
+---
+# dantofa.dev/tenant opts into the platform's Kyverno baseline (restricted Pod Security,
+# requests + memory limit, no :latest), which applies to the controller and to the proxy
+# pods it creates for each Gateway.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agentgateway-system
+  labels:
+    dantofa.dev/tenant: agent

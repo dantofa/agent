@@ -1,0 +1,129 @@
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: substrate
+  namespace: ate-system
+spec:
+  type: oci
+  interval: 1h
+  url: oci://ghcr.io/kagent-dev/substrate/helm
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: substrate-crds
+  namespace: ate-system
+spec:
+  interval: 10m
+  releaseName: substrate-crds
+  chart:
+    spec:
+      chart: substrate-crds
+      version: "1.0.0"
+      sourceRef:
+        kind: HelmRepository
+        name: substrate
+      interval: 1h
+  install:
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+---
+# The PodCertificate controller. Its pods wait in ContainerCreating until the CA pools
+# (`just substrate-bootstrap`) exist.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: substrate-podcert
+  namespace: ate-system
+spec:
+  interval: 10m
+  releaseName: substrate-podcert
+  targetNamespace: podcertificate-controller-system
+  timeout: 5m
+  dependsOn:
+    - name: substrate-crds
+  chart:
+    spec:
+      chart: substrate-podcert
+      version: "1.0.0"
+      sourceRef:
+        kind: HelmRepository
+        name: substrate
+      interval: 1h
+---
+# Release names `substrate-atelet` and `substrate` are required by the charts.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: substrate-atelet
+  namespace: ate-system
+spec:
+  interval: 10m
+  releaseName: substrate-atelet
+  timeout: 10m
+  dependsOn:
+    - name: substrate-podcert
+  chart:
+    spec:
+      chart: substrate-atelet
+      version: "1.0.0"
+      sourceRef:
+        kind: HelmRepository
+        name: substrate
+      interval: 1h
+  values:
+    # `preview` must match the substrate release below.
+    preview:
+      - PerTemplateSnapshotLocation
+      - GoldenEgressPolicy
+    objectStore:
+      backend: s3
+      endpoint: http://rustfs.ate-system.svc:9000
+      region: us-east-1
+      pathStyle: true
+      credentialsSecret: kagent-rustfs-credentials
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: substrate
+  namespace: ate-system
+spec:
+  interval: 10m
+  releaseName: substrate
+  timeout: 10m
+  dependsOn:
+    - name: substrate-atelet
+  chart:
+    spec:
+      chart: substrate
+      version: "1.0.0"
+      sourceRef:
+        kind: HelmRepository
+        name: substrate
+      interval: 1h
+  values:
+    # atelet runs from the substrate-atelet release.
+    atelet:
+      enabled: false
+    preview:
+      - PerTemplateSnapshotLocation
+      - GoldenEgressPolicy
+    ateApi:
+      authorization:
+        # The kagent controller (SPIFFE id from its pod certificate) and the ate-client
+        # ServiceAccount; without the controller here every Agent reports
+        # RuntimePreparationFailed (PermissionDenied).
+        bootstrapOwners:
+          - spiffe://cluster.local/ns/agent/sa/kagent-controller
+          - system:serviceaccount:ate-system:ate-client
+    atenetRouter:
+      ingressAllowedSPIFFEIDs:
+        - spiffe://cluster.local/ns/agent/sa/kagent-controller
+    credentialProvider:
+      # Denies every request until a policy allows it.
+      namespacePolicies:
+        - atespace: agent
+          allowedNamespaces: [agent, agent-workers]
