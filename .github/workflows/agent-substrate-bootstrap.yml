@@ -1,7 +1,7 @@
 name: agent-substrate-bootstrap
 on:
   push:
-    branches: [main]
+    branches: [master]
     paths:
       - docker/agent-substrate/bootstrap/**
       - .github/workflows/agent-substrate-bootstrap.yml
