@@ -1,0 +1,86 @@
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: kagent
+  namespace: agent
+spec:
+  type: oci
+  interval: 1h
+  url: oci://ghcr.io/kagent-dev/kagent/helm
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kagent-crds
+  namespace: agent
+spec:
+  interval: 10m
+  chart:
+    spec:
+      chart: kagent-crds
+      version: "1.0.2"
+      sourceRef:
+        kind: HelmRepository
+        name: kagent
+      interval: 1h
+  install:
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kagent
+  namespace: agent
+spec:
+  interval: 10m
+  dependsOn:
+    - name: kagent-crds
+  chart:
+    spec:
+      chart: kagent
+      version: "1.0.2"
+      sourceRef:
+        kind: HelmRepository
+        name: kagent
+      interval: 1h
+  values:
+    # External CNPG database (kagent-db); logins and roles come from the kagent-db-setup Job.
+    database:
+      postgres:
+        ownerConnectionStringSecretRef:
+          name: kagent-db-logins
+          key: ownerConnectionString
+        readWriteConnectionStringSecretRef:
+          name: kagent-db-logins
+          key: readWriteConnectionString
+    controller:
+      metrics:
+        enabled: true
+        serviceMonitor:
+          enabled: true
+      # Mounts the pod-identity credentials the controller presents to Substrate's API
+      # (its SPIFFE id is a bootstrapOwner in agent-substrate) and the trust bundle that
+      # verifies the server.
+      substrateClientCertificate:
+        enabled: true
+    # The Substrate WorkerPool is in workers.yaml (namespace agent-workers, outside the
+    # tenant baseline), not created by this chart.
+
+    # Models go through agentgateway (DeepSeek for now). The gateway injects the real key, so
+    # the key kagent holds is a placeholder.
+    providers:
+      default: openAI
+      openAI:
+        provider: OpenAI
+        model: deepseek-chat
+        apiKey: unused
+        config:
+          baseUrl: http://agentgateway-proxy.agentgateway-system.svc/deepseek
+    ui:
+      podSecurityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault

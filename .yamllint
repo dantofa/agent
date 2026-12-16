@@ -1,0 +1,21 @@
+---
+extends: default
+ignore: |
+  .devbox/
+  .just/
+  .cache/
+  node_modules/
+rules:
+  # Manifests carry long explanatory comments and image references.
+  line-length: disable
+  # Flux manifests open with `---`, workflows don't; either is fine.
+  document-start: disable
+  # GitHub Actions' `on:` key.
+  truthy:
+    check-keys: false
+  # Flux/kustomize manifests list items at the parent's indent or indented under it.
+  indentation:
+    spaces: consistent
+    indent-sequences: consistent
+  comments:
+    min-spaces-from-content: 1

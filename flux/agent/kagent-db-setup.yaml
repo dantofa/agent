@@ -1,0 +1,132 @@
+---
+# Generated once (refreshInterval 0) and kept in the cluster; nothing goes in Bitwarden.
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: kagent-db-login
+  namespace: agent
+spec:
+  length: 32
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+# The two kagent logins: their passwords for the setup Job, and the connection strings the
+# kagent chart reads (database.postgres.*ConnectionStringSecretRef).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: kagent-db-logins
+  namespace: agent
+spec:
+  refreshInterval: "0"
+  target:
+    name: kagent-db-logins
+    template:
+      engineVersion: v2
+      data:
+        ownerPassword: "{{ .ownerPassword }}"
+        readWritePassword: "{{ .readWritePassword }}"
+        ownerConnectionString: "postgresql://kagent_owner_user:{{ .ownerPassword }}@kagent-db-rw.agent.svc:5432/kagent?sslmode=require"
+        readWriteConnectionString: "postgresql://kagent_readwrite_user:{{ .readWritePassword }}@kagent-db-rw.agent.svc:5432/kagent?sslmode=require"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: kagent-db-login
+      rewrite:
+        - regexp:
+            source: password
+            target: ownerPassword
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: kagent-db-login
+      rewrite:
+        - regexp:
+            source: password
+            target: readWritePassword
+---
+# kagent's own role/schema setup (setup.sql, from kagent-dev/kagent go/core/pkg/postgressetup),
+# run as the database superuser. Safe to re-run: it converges roles and resets passwords.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kagent-db-setup
+  namespace: agent
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
+spec:
+  backoffLimit: 20
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 26
+        runAsGroup: 26
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: psql
+          image: ghcr.io/cloudnative-pg/postgresql:17.11-202609281634-standard-trixie
+          command:
+            - bash
+            - -c
+            - |
+              set -euo pipefail
+              until pg_isready -q; do sleep 2; done
+              psql --no-psqlrc --set=ON_ERROR_STOP=1 --single-transaction \
+                --set=kagent_schema=kagent \
+                --set=kagent_owner_role=kagent_owner \
+                --set=kagent_owner_user=kagent_owner_user \
+                --set=kagent_owner_password="$OWNER_PASSWORD" \
+                --set=kagent_readwrite_role=kagent_readwrite \
+                --set=kagent_readwrite_user=kagent_readwrite_user \
+                --set=kagent_readwrite_password="$READWRITE_PASSWORD" \
+                --file=/setup/setup.sql
+          env:
+            - name: PGHOST
+              value: kagent-db-rw
+            - name: PGDATABASE
+              value: kagent
+            - name: PGUSER
+              value: postgres
+            - name: PGSSLMODE
+              value: require
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kagent-db-superuser
+                  key: password
+            - name: OWNER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kagent-db-logins
+                  key: ownerPassword
+            - name: READWRITE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kagent-db-logins
+                  key: readWritePassword
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: setup
+              mountPath: /setup
+      volumes:
+        - name: setup
+          configMap:
+            name: kagent-db-setup-sql

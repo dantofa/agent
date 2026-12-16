@@ -1,0 +1,24 @@
+---
+# Model backends behind agentgateway. wait is false: until the provider key exists in
+# Bitwarden the ExternalSecret errors, and that must not hold up the rest of the stack.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: agent-models
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  path: ./flux/agent-models
+  prune: true
+  wait: false
+  dependsOn:
+    - name: agent-gateway
+  sourceRef:
+    kind: OCIRepository
+    name: agent
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars

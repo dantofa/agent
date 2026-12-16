@@ -1,0 +1,31 @@
+---
+# Reconcile root for the agent stack (./flux/agent), applied by `just deploy`. Like the
+# platform's own roots it waits for readiness and substitutes ${...} values from the
+# cluster-vars ConfigMap. dependsOn cnpg-backup-destination so the platform has the
+# database-backup destination ready before our Cluster asks for the `db-backup`
+# ObjectStore. On kind the source is the OCIRepository `dctl local cluster push --name
+# agent` registers; a DOKS cluster would use a GitRepository (`dctl flux source create
+# agent`) and kind: GitRepository here.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: agent
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  path: ./flux/agent
+  prune: true
+  wait: true
+  dependsOn:
+    - name: cnpg-backup-destination
+    - name: gateway-api-crds
+      namespace: flux-system
+  sourceRef:
+    kind: OCIRepository
+    name: agent
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars

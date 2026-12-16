@@ -1,0 +1,60 @@
+---
+# DeepSeek behind agentgateway, through its OpenAI-compatible API. The key is
+# source-of-truth, so it lives in Bitwarden (bws secret DEEPSEEK_TOKEN, in the cluster's
+# Bitwarden project).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: deepseek-secret
+  namespace: agentgateway-system
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: bitwarden
+  target:
+    name: deepseek-secret
+  data:
+    - secretKey: Authorization
+      remoteRef:
+        key: DEEPSEEK_TOKEN
+---
+# No `model` pinned: the client picks the model per request, so one backend serves every
+# DeepSeek model we compare.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: deepseek
+  namespace: agentgateway-system
+spec:
+  ai:
+    provider:
+      openai: {}
+      host: api.deepseek.com
+      port: 443
+      path: /chat/completions
+  policies:
+    tls:
+      sni: api.deepseek.com
+    auth:
+      secretRef:
+        name: deepseek-secret
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: deepseek
+  namespace: agentgateway-system
+spec:
+  parentRefs:
+    - name: agentgateway-proxy
+      namespace: agentgateway-system
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /deepseek
+      backendRefs:
+        - name: deepseek
+          group: agentgateway.dev
+          kind: AgentgatewayBackend

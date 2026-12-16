@@ -1,0 +1,12 @@
+---
+# No dantofa.dev/tenant label: Substrate's node agent and workers need more than the
+# restricted Pod Security baseline allows, so these stay outside it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ate-system
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: podcertificate-controller-system

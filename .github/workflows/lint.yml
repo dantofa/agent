@@ -1,0 +1,19 @@
+name: lint
+# `just lint` (shellcheck, yamllint, actionlint, hadolint, kubeconform) in the project's
+# devbox, so CI runs the same tool versions as local.
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions: {}
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jetify-com/devbox-install-action@v0.13.0
+        with:
+          enable-cache: true
+      - run: devbox run -- just lint

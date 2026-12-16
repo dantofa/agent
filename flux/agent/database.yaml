@@ -1,0 +1,57 @@
+---
+# kagent's Postgres, run by the platform's CloudNativePG operator. CNPG creates the
+# `kagent` database owned by the `kagent` role and publishes its credentials in the
+# kagent-db-app Secret (key `uri` is the connection string for kagent's
+# database.postgres.url). WAL goes to the platform-generated `db-backup` ObjectStore
+# (created in this namespace once this Cluster appears; the first archive attempts may
+# fail and retry). Excluded from Velero by policy: the WAL archive + ScheduledBackup
+# below are its only backup.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: kagent-db
+  namespace: agent
+spec:
+  instances: 1
+  # kagent's role/schema setup Job (kagent-db-setup) runs as the superuser.
+  enableSuperuserAccess: true
+  # Exact pin. Declaring a Cluster means owning this image's CVEs: add any CRITICALs
+  # to .trivyignore-cluster with a reason before the first rollout. The standard image
+  # has no pgvector; kagent's database.postgres.vectorEnabled stays false until we
+  # switch to an image that ships it.
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.11-202609281634-standard-trixie
+  bootstrap:
+    initdb:
+      database: kagent
+      owner: kagent
+  storage:
+    size: 5Gi
+    storageClass: ${storage_class}
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  monitoring:
+    enablePodMonitor: true
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: db-backup
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: kagent-db-daily
+  namespace: agent
+spec:
+  schedule: "0 0 3 * * *"
+  immediate: true
+  backupOwnerReference: self
+  cluster:
+    name: kagent-db
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io

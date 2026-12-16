@@ -1,0 +1,27 @@
+---
+# kagent itself. Separate from `agent` because it needs the database roles that root sets
+# up, and the kagent CRDs its own HelmRelease installs. The controller dials Agent
+# Substrate at startup and exits without it, so agent-substrate comes first.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: agent-kagent
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  path: ./flux/agent-kagent
+  prune: true
+  wait: true
+  dependsOn:
+    - name: agent
+    - name: agent-gateway
+    - name: agent-substrate
+  sourceRef:
+    kind: OCIRepository
+    name: agent
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars

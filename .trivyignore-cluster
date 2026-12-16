@@ -1,0 +1,26 @@
+# .trivyignore-cluster -- accepted CRITICAL CVEs for the images this project's Cluster
+# pulls in. Read by `just cluster verify image-scan` as the local file, on top of the
+# platform's own .just/.trivyignore-base. Only CRITICAL is gated.
+#
+# One CVE ID per line; `#` comments. Every entry needs a reason and a tracking item in
+# TODO.md so it is removed once a fixed image ships. Scanned with trivy against:
+#   ghcr.io/cloudnative-pg/postgresql:17.11-202609281634-standard-trixie
+#   ghcr.io/cloudnative-pg/plugin-barman-cloud-sidecar:v0.14.0
+#     (the default sidecar of the platform's plugin-barman-cloud chart 0.7.1)
+
+# libxml2 2.12.7+dfsg (Debian 13.7) in the Postgres image -- denial of service via crafted
+# XML input. Debian lists no fixed version yet, so a newer image tag cannot clear it.
+# Reachable only through Postgres's XML functions, which this database is not intended
+# to use. Tracked in TODO.md: re-scan when bumping the Postgres image.
+CVE-2026-6653
+
+# PyJWT 2.13.0 in the barman-cloud sidecar -- authentication bypass via improper public
+# key validation, fixed in PyJWT 2.14.0. The sidecar ships the dependency; this
+# project does not pick the version (the platform's chart pin does). Tracked in TODO.md:
+# clears when the platform bumps plugin-barman-cloud to a sidecar built with 2.14.0+.
+CVE-2026-102268
+
+# certifi 2026.7.22 in the barman-cloud sidecar -- removal of an emSign root certificate,
+# fixed in certifi 2026.10.18. Same ownership as PyJWT above (the platform's chart pin),
+# same tracking item.
+CVE-2026-144304

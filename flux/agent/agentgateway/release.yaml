@@ -1,0 +1,77 @@
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: agentgateway
+  namespace: agentgateway-system
+spec:
+  type: oci
+  interval: 1h
+  url: oci://cr.agentgateway.dev/charts
+---
+# agentgateway's own CRDs (AgentgatewayBackend, AgentgatewayPolicy, ...). The Gateway API
+# CRDs it builds on come from the platform (gateway-api-crds), not from here.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: agentgateway-crds
+  namespace: agentgateway-system
+spec:
+  interval: 10m
+  chart:
+    spec:
+      chart: agentgateway-crds
+      version: "1.8.1"
+      sourceRef:
+        kind: HelmRepository
+        name: agentgateway
+      interval: 1h
+  install:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  upgrade:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: agentgateway
+  namespace: agentgateway-system
+spec:
+  interval: 10m
+  dependsOn:
+    - name: agentgateway-crds
+  chart:
+    spec:
+      chart: agentgateway
+      version: "1.8.1"
+      sourceRef:
+        kind: HelmRepository
+        name: agentgateway
+      interval: 1h
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    # The chart's container context is already non-root, read-only and drops all caps; the
+    # pod-level seccomp profile is the piece the tenant baseline still needs.
+    podSecurityContext:
+      runAsNonRoot: true
+      seccompProfile:
+        type: RuntimeDefault
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+    # ServiceMonitor for the controller and PodMonitor for the proxies, scraped by the
+    # platform's Alloy (prometheus-operator CRDs are platform-provided).
+    monitoring:
+      enabled: true

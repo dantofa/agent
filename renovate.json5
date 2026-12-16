@@ -1,0 +1,24 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  // Platform bumps (dantofa/platform) arrive as PRs via this preset.
+  extends: ["config:recommended", "github>dantofa/platform//.github/renovate/preset"],
+  customManagers: [
+    {
+      // kubectl-ate in the bootstrap image: the `# renovate:` line above an ARG names the
+      // datasource and package, e.g. KUBECTL_ATE_VERSION in the Dockerfile.
+      customType: "regex",
+      managerFilePatterns: ["/(^|/)Dockerfile$/"],
+      matchStrings: [
+        "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+ARG \\w+_VERSION=(?<currentValue>\\S+)",
+      ],
+    },
+  ],
+  packageRules: [
+    {
+      // kubectl-ate and the substrate charts are one release line; bump them in one PR.
+      groupName: "agent substrate",
+      matchPackageNames: ["kagent-dev/substrate"],
+      matchDepNames: ["kagent-dev/substrate", "substrate", "substrate-crds", "substrate-podcert", "substrate-atelet"],
+    },
+  ],
+}

@@ -1,0 +1,35 @@
+---
+# Substrate sandbox workers run here, outside the `agent` tenant namespace: gVisor workers
+# need capabilities the platform's Kyverno baseline (disallow-capabilities-strict) rejects,
+# and the baseline stays on `agent` for kagent, its database and the gateway. A Harness or
+# SandboxTemplate references its WorkerPool in its own namespace, so those live here too.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agent-workers
+  labels:
+    ate.dev/api-access: "true"
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kagent-default
+  namespace: agent-workers
+---
+# What the kagent chart's substrateWorkerPool would create, in this namespace instead. The
+# worker image tag must match the substrate chart version (the substrate controller starts
+# workers with its own version's flags).
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: kagent-default
+  namespace: agent-workers
+spec:
+  replicas: 1
+  workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.0
+  sandboxClasses:
+    - name: gvisor
+      configRef:
+        name: gvisor-default
+  template:
+    serviceAccountName: kagent-default
