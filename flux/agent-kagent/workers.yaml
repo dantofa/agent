@@ -24,6 +24,11 @@ kind: WorkerPool
 metadata:
   name: kagent-default
   namespace: agent-workers
+  # kagent's actor templates select the pool by these labels on the WorkerPool itself; without
+  # them Substrate reports "no worker has room for the actor".
+  labels:
+    kagent.dev/worker-pool-name: kagent-default
+    kagent.dev/worker-pool-namespace: agent-workers
 spec:
   replicas: 1
   workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.0
@@ -33,12 +38,3 @@ spec:
         name: gvisor-default
   template:
     serviceAccountName: kagent-default
-    # The worker's capacity is what actors are placed against ("no worker has room for the
-    # actor" without it); each kagent actor asks for 1 CPU.
-    resources:
-      requests:
-        cpu: "2"
-        memory: 4Gi
-      limits:
-        cpu: "4"
-        memory: 8Gi

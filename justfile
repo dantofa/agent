@@ -9,7 +9,7 @@ deploy:
   set -euo pipefail
   dctl local cluster push --name agent
   just substrate-bootstrap
-  kubectl apply -f flux/agent.yaml -f flux/agent-substrate.yaml -f flux/agent-gateway.yaml -f flux/agent-models.yaml -f flux/agent-kagent.yaml
+  kubectl apply -f flux/agent.yaml -f flux/agent-substrate.yaml -f flux/agent-gateway.yaml -f flux/agent-models.yaml -f flux/agent-kagent.yaml -f flux/agent-kagent-agents.yaml
 
 # Agent Substrate's identity pools and API auth config (scripts/substrate-bootstrap.sh).
 # kubectl-ate generates the keys, so Flux can't; each step is skipped when it already
