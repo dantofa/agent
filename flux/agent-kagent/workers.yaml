@@ -33,3 +33,12 @@ spec:
         name: gvisor-default
   template:
     serviceAccountName: kagent-default
+    # The worker's capacity is what actors are placed against ("no worker has room for the
+    # actor" without it); each kagent actor asks for 1 CPU.
+    resources:
+      requests:
+        cpu: "2"
+        memory: 4Gi
+      limits:
+        cpu: "4"
+        memory: 8Gi

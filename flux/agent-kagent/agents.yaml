@@ -1,0 +1,58 @@
+---
+# The smallest runnable agent: a kagent-runtime Harness on the Substrate worker pool from
+# workers.yaml, and a chat Agent on DeepSeek via agentgateway. Harness and Agent live in
+# agent-workers because the Harness references its WorkerPool locally.
+#
+# The chart's default ModelConfig only admits references from its own namespace, so this
+# namespace gets its own, pointing at the same gateway route. The gateway injects the real
+# key; the one here is a placeholder.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: gateway-placeholder-key
+  namespace: agent-workers
+stringData:
+  OPENAI_API_KEY: placeholder
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: deepseek
+  namespace: agent-workers
+spec:
+  provider: OpenAI
+  model: deepseek-chat
+  apiKeySecret: gateway-placeholder-key
+  apiKeySecretKey: OPENAI_API_KEY
+  stream: true
+  openAI:
+    apiFormat: chatCompletions
+    baseUrl: http://agentgateway-proxy.agentgateway-system.svc/deepseek
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata:
+  name: basic
+  namespace: agent-workers
+spec:
+  kagent: {}
+  substrate:
+    workerPoolRef:
+      name: kagent-default
+    snapshotPolicy:
+      location: s3://ate-snapshots/kagent/agent-workers/basic/
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: hello
+  namespace: agent-workers
+spec:
+  harnessRef:
+    name: basic
+  template:
+    inline:
+      description: Hello agent
+      systemPrompt: You are a minimal hello assistant.
+      modelConfig:
+        name: deepseek

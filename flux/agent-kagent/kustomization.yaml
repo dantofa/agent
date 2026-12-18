@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - release.yaml
   - workers.yaml
+  - agents.yaml

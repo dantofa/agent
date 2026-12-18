@@ -4,12 +4,12 @@
   extends: ["config:recommended", "github>dantofa/platform//.github/renovate/preset"],
   customManagers: [
     {
-      // kubectl-ate in the bootstrap image: the `# renovate:` line above an ARG names the
-      // datasource and package, e.g. KUBECTL_ATE_VERSION in the Dockerfile.
+      // kubectl-ate in the justfile: the `# renovate:` line above `ate_version` names the
+      // datasource and package.
       customType: "regex",
-      managerFilePatterns: ["/(^|/)Dockerfile$/"],
+      managerFilePatterns: ["/(^|/)justfile$/"],
       matchStrings: [
-        "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+ARG \\w+_VERSION=(?<currentValue>\\S+)",
+        "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+\\w+_version := \"(?<currentValue>[^\"]+)\"",
       ],
     },
   ],

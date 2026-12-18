@@ -1,6 +1,8 @@
 # Cluster-ops recipes (`just cluster ...`) from the dantofa platform devbox plugin.
 import '.just/cluster.just'
 
+ate_version := "v1.0.0"
+
 # Deploy the agent stack to the local kind cluster
 deploy:
   #!/usr/bin/env bash
@@ -9,24 +11,24 @@ deploy:
   just substrate-bootstrap
   kubectl apply -f flux/agent.yaml -f flux/agent-substrate.yaml -f flux/agent-gateway.yaml -f flux/agent-models.yaml -f flux/agent-kagent.yaml
 
-# Agent Substrate's identity pools and API auth config, from the same script the
-# agent-substrate-bootstrap image runs (docker/agent-substrate/bootstrap). kubectl-ate
-# generates the keys, so Flux can't; each step is skipped when it already exists, so reruns
-# are safe (to rotate a pool, delete its Secret and rerun).
+# Agent Substrate's identity pools and API auth config (scripts/substrate-bootstrap.sh).
+# kubectl-ate generates the keys, so Flux can't; each step is skipped when it already
+# exists, so reruns are safe (to rotate a pool, delete its Secret and rerun).
 substrate-bootstrap:
   #!/usr/bin/env bash
   set -euo pipefail
-  # Keep in step with KUBECTL_ATE_VERSION in the bootstrap Dockerfile.
-  version=$(sed -nE 's/^ARG KUBECTL_ATE_VERSION=(.*)/\1/p' docker/agent-substrate/bootstrap/Dockerfile)
-  ate=".cache/kubectl-ate-$version"
+  ate=".cache/kubectl-ate-{{ate_version}}"
   if [ ! -x "$ate" ]; then
     mkdir -p .cache
     os=$(uname -s | tr '[:upper:]' '[:lower:]')
     arch=$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')
-    curl -fsSL -o "$ate" "https://github.com/kagent-dev/substrate/releases/download/$version/kubectl-ate-$os-$arch"
-    chmod +x "$ate"
+    url="https://github.com/kagent-dev/substrate/releases/download/{{ate_version}}/kubectl-ate-$os-$arch"
+    curl -fsSL -o "$ate.tmp" "$url"
+    echo "$(curl -fsSL "$url.sha256" | cut -d' ' -f1)  $ate.tmp" | sha256sum -c -
+    chmod +x "$ate.tmp"
+    mv "$ate.tmp" "$ate"
   fi
-  KUBECTL_ATE="$PWD/$ate" CREATE_NAMESPACES=true docker/agent-substrate/bootstrap/bootstrap.sh
+  KUBECTL_ATE="$PWD/$ate" CREATE_NAMESPACES=true scripts/substrate-bootstrap.sh
 
 # Gate: Flux healthy, kagent and its database up and the agentgateway Gateway programmed
 verify:
@@ -37,15 +39,28 @@ verify:
   kubectl -n agent wait cluster.postgresql.cnpg.io/kagent-db --for=condition=Ready --timeout="$timeout"
   kubectl -n agentgateway-system wait gateway/agentgateway-proxy --for=condition=Programmed --timeout="$timeout"
 
-# Static checks: shellcheck (scripts and this justfile's own recipes), yamllint, actionlint,
-# hadolint, and kubeconform over every kustomization and Flux root. kubeconform fetches CRD
-# schemas from the datreeio catalog; kinds it has none for (Substrate's WorkerPool) are skipped.
-lint:
+lint: yamllint actionlint shellcheck kubeconform
+
+yamllint:
+  #!/usr/bin/env bash
+  echo "== yamllint"
+  yamllint flux .github .yamllint
+
+actionlint:
+  #!/usr/bin/env bash
+  echo "== actionlint"
+  actionlint
+
+hadolint:
+  #!/usr/bin/env bash
+  echo "== hadolint"
+  find . -name Dockerfile -not -path './.devbox/*' -not -path './node_modules/*' -print0 | xargs -0 -r hadolint
+
+shellcheck:
   #!/usr/bin/env bash
   set -euo pipefail
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
-
   echo "== shellcheck"
   mapfile -t scripts < <(find . -name '*.sh' -not -path './.devbox/*' -not -path './.just/*' -not -path './node_modules/*' -not -path './.cache/*')
   # This justfile's shebang recipes (not the imported cluster module's), one file each.
@@ -56,15 +71,9 @@ lint:
   done < <(jq -r '.recipes | to_entries[] | select(.value.shebang and (.key | startswith("cluster") | not)) | .key' <<<"$dump")
   shellcheck "${scripts[@]}"
 
-  echo "== yamllint"
-  yamllint flux .github .yamllint
-
-  echo "== actionlint"
-  actionlint
-
-  echo "== hadolint"
-  find . -name Dockerfile -not -path './.devbox/*' -not -path './node_modules/*' -print0 | xargs -0 -r hadolint
-
+kubeconform:
+  #!/usr/bin/env bash
+  set -euo pipefail
   echo "== kubeconform"
   catalog='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{{{.Group}}/{{{{.ResourceKind}}_{{{{.ResourceAPIVersion}}.json'
   for dir in flux/*/; do
