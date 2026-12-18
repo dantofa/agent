@@ -48,6 +48,8 @@ metadata:
   name: hello
   namespace: agent-workers
 spec:
+  egressPolicyRefs:
+    - name: model-gateway
   harnessRef:
     name: basic
   template:
@@ -56,3 +58,13 @@ spec:
       systemPrompt: You are a minimal hello assistant.
       modelConfig:
         name: deepseek
+---
+# Sandboxes resolve and reach only allowed origins; the model gateway is in-cluster.
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: model-gateway
+  namespace: agent-workers
+spec:
+  destinations:
+    - origin: http://agentgateway-proxy.agentgateway-system.svc
