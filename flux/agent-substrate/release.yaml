@@ -127,3 +127,6 @@ spec:
       namespacePolicies:
         - atespace: agent
           allowedNamespaces: [agent, agent-workers]
+        # Agent sessions run in the agent's own atespace and read their secrets from its namespace.
+        - atespace: agent-workers
+          allowedNamespaces: [agent-workers]
