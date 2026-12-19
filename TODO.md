@@ -40,11 +40,11 @@ model; result out: branch, PR, summary), so other harnesses can be added later.
 ## TODO — POC
 
 - [x] Refresh the platform skill (`devbox shell`) — local copy lacks the Postgres section
-- [x] CNPG `Cluster` for kagent declared in `flux/agent/database.yaml` (not yet deployed)
+- [x] CNPG `Cluster` for kagent declared in `flux/agents-base/database.yaml` (not yet deployed)
 - [x] `.trivyignore-cluster` entries added for the postgres image and barman sidecar (trivy scan of both images)
 - [ ] Re-scan and drop `.trivyignore-cluster` entries on each Postgres image bump; ask the platform to bump plugin-barman-cloud for PyJWT/certifi (CVE-2026-102268, CVE-2026-144304); confirm with `just cluster verify image-scan` on a real cluster
 - [x] Gateway API CRDs: shipped by the platform (dantofa/platform#122, v1.7.0, standard channel); our vendored copy is removed. Our agentgateway root must `dependsOn: [{name: gateway-api-crds, namespace: flux-system}]`; verify v1.7.0 against the agentgateway release we install
-- [x] agentgateway 1.8.1 deployed (`flux/agent/agentgateway`, Gateway in `flux/agent-gateway`) with a DeepSeek backend (`flux/agent-models`, key `DEEPSEEK_TOKEN` via ESO); a request to `/deepseek` returned 200. The backend needs an explicit `path: /chat/completions`. Images scanned, 0 CRITICALs; ServiceMonitor/PodMonitor enabled
+- [x] agentgateway 1.8.1 deployed (`flux/agentgateway`, Gateway in `flux/agentgateway-config`) with a DeepSeek backend (`flux/agentgateway-config`, key `DEEPSEEK_TOKEN` via ESO); a request to `/deepseek` returned 200. The backend needs an explicit `path: /chat/completions`. Images scanned, 0 CRITICALs; ServiceMonitor/PodMonitor enabled
 - [ ] Claude backend: create the bws secret `ANTHROPIC_API_KEY`, then add an `anthropic` AgentgatewayBackend and route (no key in Bitwarden yet)
 - [ ] Deploy kagent 1.0.2 (Helm OCI `ghcr.io/kagent-dev/kagent/helm/kagent`). The chart no longer takes a DB `url`: it needs two login secrets (`database.postgres.ownerConnectionStringSecretRef`, `readWriteConnectionStringSecretRef`) and roles `kagent_owner` / `kagent_readwrite` with logins `kagent_owner_user` / `kagent_readwrite_user` and schema `kagent`, created by kagent's `postgressetup/setup.sql` run as a DB admin. Plan that setup on `kagent-db` (CNPG managed roles plus a setup Job or post-init SQL)
 - [ ] kagent 1.0.2 has built-in Agent Substrate support (`substrateWorkerPool`, `harnesses` incl. a Claude runtime, `config.substrate`, all off by default); read it when we reach the sandbox item below

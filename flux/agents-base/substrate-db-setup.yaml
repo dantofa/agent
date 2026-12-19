@@ -1,7 +1,7 @@
 ---
 # Agent Substrate's schema in the same `kagent` database (kagent and Substrate each own a
 # schema there). Same shape as kagent-db-setup.yaml; the ate-system copies of these
-# connection strings come from agent-substrate (an ESO Kubernetes store reads this Secret).
+# connection strings come from substrate (an ESO Kubernetes store reads this Secret).
 apiVersion: generators.external-secrets.io/v1alpha1
 kind: Password
 metadata:

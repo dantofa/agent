@@ -62,7 +62,7 @@ spec:
         serviceMonitor:
           enabled: true
       # Mounts the pod-identity credentials the controller presents to Substrate's API
-      # (its SPIFFE id is a bootstrapOwner in agent-substrate) and the trust bundle that
+      # (its SPIFFE id is a bootstrapOwner in substrate) and the trust bundle that
       # verifies the server.
       substrateClientCertificate:
         enabled: true

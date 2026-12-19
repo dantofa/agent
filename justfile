@@ -9,7 +9,7 @@ deploy:
   set -euo pipefail
   dctl local cluster push --name agent
   just substrate-bootstrap
-  kubectl apply -f flux/agent.yaml -f flux/agent-substrate.yaml -f flux/agent-gateway.yaml -f flux/agent-models.yaml -f flux/agent-kagent.yaml -f flux/agent-kagent-agents.yaml
+  kubectl apply -f flux/agents-base.yaml -f flux/agentgateway.yaml -f flux/agentgateway-config.yaml -f flux/substrate.yaml -f flux/kagent.yaml -f flux/agents.yaml
 
 # Agent Substrate's identity pools and API auth config (scripts/substrate-bootstrap.sh).
 # kubectl-ate generates the keys, so Flux can't; each step is skipped when it already
@@ -35,7 +35,7 @@ verify:
   #!/usr/bin/env bash
   set -euo pipefail
   timeout="${FLUX_TIMEOUT:-15m}"
-  kubectl -n flux-system wait kustomization/agent kustomization/agent-substrate kustomization/agent-gateway kustomization/agent-kagent --for=condition=Ready --timeout="$timeout"
+  kubectl -n flux-system wait kustomization/agents-base kustomization/agentgateway kustomization/agentgateway-config kustomization/substrate kustomization/kagent kustomization/agents --for=condition=Ready --timeout="$timeout"
   kubectl -n agent wait cluster.postgresql.cnpg.io/kagent-db --for=condition=Ready --timeout="$timeout"
   kubectl -n agentgateway-system wait gateway/agentgateway-proxy --for=condition=Programmed --timeout="$timeout"
 

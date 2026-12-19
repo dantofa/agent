@@ -1,20 +1,20 @@
 ---
-# The agentgateway Gateway and its proxy settings. Separate from `agent` because they use
-# CRDs the agentgateway HelmReleases install, which must exist before these apply.
+# agentgateway itself (controller and CRDs). The Gateway API CRDs come from the platform.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: agent-gateway
+  name: agentgateway
   namespace: flux-system
 spec:
   interval: 10m
   retryInterval: 1m
   timeout: 15m
-  path: ./flux/agent-gateway
+  path: ./flux/agentgateway
   prune: true
   wait: true
   dependsOn:
-    - name: agent
+    - name: gateway-api-crds
+      namespace: flux-system
   sourceRef:
     kind: OCIRepository
     name: agent

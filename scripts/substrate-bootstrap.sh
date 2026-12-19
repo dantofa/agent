@@ -3,8 +3,7 @@
 # Flux can't; each step is skipped when its Secret/ConfigMap already exists, so reruns are
 # safe (to rotate a pool, delete its Secret and rerun).
 #
-# Runs as the image entrypoint (the agent-substrate-bootstrap Job) and from `just
-# substrate-bootstrap` on a workstation. Env:
+# Run by `just substrate-bootstrap` (part of `just deploy`). Env:
 #   KUBECTL_ATE        kubectl-ate binary (default: kubectl-ate on PATH)
 #   CREATE_NAMESPACES  "true" creates the two namespaces first (workstation only; in the
 #                      cluster Flux creates them)
