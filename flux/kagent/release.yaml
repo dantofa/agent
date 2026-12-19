@@ -19,7 +19,7 @@ spec:
   chart:
     spec:
       chart: kagent-crds
-      version: "1.0.2"
+      version: "1.1.0"
       sourceRef:
         kind: HelmRepository
         name: kagent
@@ -41,7 +41,7 @@ spec:
   chart:
     spec:
       chart: kagent
-      version: "1.0.2"
+      version: "1.1.0"
       sourceRef:
         kind: HelmRepository
         name: kagent
@@ -78,7 +78,9 @@ spec:
         model: deepseek-v4-flash
         apiKey: unused
         config:
-          baseUrl: http://agentgateway-proxy.agentgateway-system.svc/deepseek
+          # The chart defaults to the Responses API, which DeepSeek's route does not serve.
+          apiFormat: chatCompletions
+          baseUrl: http://agentgateway-proxy.agentgateway-system.svc.cluster.local/deepseek
     ui:
       podSecurityContext:
         runAsNonRoot: true

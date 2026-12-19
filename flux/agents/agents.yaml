@@ -58,23 +58,6 @@ spec:
     snapshotPolicy:
       location: s3://ate-snapshots/kagent/agent-workers/basic/
 ---
-apiVersion: api.kagent.dev/v1alpha3
-kind: Agent
-metadata:
-  name: hello
-  namespace: agent-workers
-spec:
-  egressPolicyRefs:
-    - name: model-gateway
-  harnessRef:
-    name: basic
-  template:
-    inline:
-      description: Hello agent
-      systemPrompt: You are a minimal hello assistant.
-      modelConfig:
-        name: deepseek-flash
----
 # Claude Code. Its background and subagent calls use the Haiku/Sonnet/Opus model slots, which
 # would default to Anthropic model names the gateway route cannot serve; pin them all to
 # DeepSeek flash.
@@ -110,6 +93,11 @@ spec:
     - name: model-gateway
   harnessRef:
     name: claude
+  # Checked out into /data/workspace during golden preparation; pin a SHA (moving refs are not re-resolved).
+  workspace:
+    repositories:
+      - url: https://github.com/dantofa/agent
+        ref: 8632ddb324e34f9b37eb562d07d2beeb36bed059
   template:
     inline:
       description: Claude Code on DeepSeek flash
