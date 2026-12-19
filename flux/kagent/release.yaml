@@ -75,7 +75,7 @@ spec:
       default: openAI
       openAI:
         provider: OpenAI
-        model: deepseek-chat
+        model: deepseek-v4-flash
         apiKey: unused
         config:
           baseUrl: http://agentgateway-proxy.agentgateway-system.svc/deepseek
