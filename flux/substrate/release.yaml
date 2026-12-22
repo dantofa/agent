@@ -122,7 +122,7 @@ spec:
         - name: AWS_ENDPOINT_URL
           value: ${snapshot_endpoint:=http://rustfs.ate-system.svc:9000}
         - name: AWS_S3_USE_PATH_STYLE
-          value: "${snapshot_path_style:=true}"
+          value: !!str ${snapshot_path_style:=true}
         - name: AWS_ACCESS_KEY_ID
           valueFrom:
             secretKeyRef:
