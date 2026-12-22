@@ -41,6 +41,7 @@ deploy-doks:
     --from-literal=snapshot_path_style=false \
     --from-literal=snapshot_secret=kagent-spaces-credentials \
     --from-literal=rustfs_enabled=false \
+    --from-literal=gateway_api_crds_root=cluster \
     --dry-run=client -o yaml | kubectl apply -f -
   just apply-roots GitRepository
 

@@ -1,5 +1,7 @@
 ---
-# agentgateway itself (controller and CRDs). The Gateway API CRDs come from the platform.
+# agentgateway itself (controller and CRDs). The Gateway API CRDs come from the platform on
+# kind (gateway-api-crds); DOKS ships them managed, so `just deploy-doks` points this at the
+# platform's `cluster` root instead.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -13,7 +15,7 @@ spec:
   prune: true
   wait: true
   dependsOn:
-    - name: gateway-api-crds
+    - name: ${gateway_api_crds_root:=gateway-api-crds}
       namespace: flux-system
   sourceRef:
     kind: ${source_kind}
@@ -22,3 +24,7 @@ spec:
     substituteFrom:
       - kind: ConfigMap
         name: cluster-vars
+      # Written by `just deploy-doks`; absent on kind, where the :- default applies.
+      - kind: ConfigMap
+        name: agent-vars
+        optional: true
