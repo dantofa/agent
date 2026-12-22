@@ -41,17 +41,17 @@ deploy-doks:
     --from-literal=snapshot_path_style=false \
     --from-literal=snapshot_secret=kagent-spaces-credentials \
     --from-literal=rustfs_enabled=false \
-    --from-literal=gateway_api_crds_root=cluster \
     --dry-run=client -o yaml | kubectl apply -f -
-  just apply-roots GitRepository
+  just apply-roots GitRepository cluster
 
-# Apply the roots with ${source_kind} set to the kind of our own `agent` source (kubectl does
-# not substitute). It is ours, not cluster-vars' source_kind, which describes the platform's source.
-apply-roots source_kind:
+# Apply the roots, filling the two values kubectl would not substitute: ${source_kind}, the kind
+# of our own `agent` source (not cluster-vars' source_kind, which is the platform's), and
+# ${gateway_api_crds_root}, the Kustomization agentgateway waits on for the Gateway API CRDs.
+apply-roots source_kind gateway_api_crds_root='gateway-api-crds':
   #!/usr/bin/env bash
   set -euo pipefail
-  export source_kind={{source_kind}}
-  for f in {{roots}}; do envsubst '${source_kind}' < "$f"; echo; done | kubectl apply -f -
+  export source_kind={{source_kind}} gateway_api_crds_root={{gateway_api_crds_root}}
+  for f in {{roots}}; do envsubst '${source_kind} ${gateway_api_crds_root}' < "$f"; echo; done | kubectl apply -f -
 
 # Agent Substrate's identity pools and API auth config (scripts/substrate-bootstrap.sh).
 # kubectl-ate generates the keys, so Flux can't; each step is skipped when it already
