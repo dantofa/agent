@@ -78,12 +78,13 @@ spec:
     preview:
       - PerTemplateSnapshotLocation
       - GoldenEgressPolicy
+    # Defaults are the in-cluster rustfs (kind); `just deploy-doks` supplies Spaces values.
     objectStore:
       backend: s3
-      endpoint: http://rustfs.ate-system.svc:9000
-      region: us-east-1
-      pathStyle: true
-      credentialsSecret: kagent-rustfs-credentials
+      endpoint: ${snapshot_endpoint:=http://rustfs.ate-system.svc:9000}
+      region: ${snapshot_region:=us-east-1}
+      pathStyle: ${snapshot_path_style:=true}
+      credentialsSecret: ${snapshot_secret:=kagent-rustfs-credentials}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -108,6 +109,9 @@ spec:
     # atelet runs from the substrate-atelet release.
     atelet:
       enabled: false
+    # The bundled rustfs store; off on DOKS, where snapshots go to Spaces.
+    rustfs:
+      enabled: ${rustfs_enabled:=true}
     preview:
       - PerTemplateSnapshotLocation
       - GoldenEgressPolicy

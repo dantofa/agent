@@ -19,9 +19,13 @@ spec:
     - name: kagent
     - name: agentgateway-config
   sourceRef:
-    kind: OCIRepository
+    kind: ${source_kind}
     name: agent
   postBuild:
     substituteFrom:
       - kind: ConfigMap
         name: cluster-vars
+      # Written by `just deploy-doks`; absent on kind, where the :- defaults apply.
+      - kind: ConfigMap
+        name: agent-vars
+        optional: true

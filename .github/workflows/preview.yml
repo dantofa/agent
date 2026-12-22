@@ -24,7 +24,7 @@ jobs:
       domain_suffix: ${{ vars.PR_PREVIEW_DOMAIN_SUFFIX }}
       bws_project_id: ${{ vars.BWS_PROJECT_ID }}
       bws_organization_id: ${{ vars.BWS_ORGANIZATION_ID }}
-      deploy: just deploy
+      deploy: just deploy-doks
       verify: just verify
     secrets:
       bws_access_token: ${{ secrets.BWS_ACCESS_TOKEN }}

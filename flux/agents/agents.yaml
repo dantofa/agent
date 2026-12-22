@@ -56,7 +56,7 @@ spec:
     workerPoolRef:
       name: kagent-default
     snapshotPolicy:
-      location: s3://ate-snapshots/kagent/agent-workers/basic/
+      location: s3://${snapshot_bucket:=ate-snapshots}/kagent/agent-workers/basic/
 ---
 # Claude Code. Its background and subagent calls use the Haiku/Sonnet/Opus model slots, which
 # would default to Anthropic model names the gateway route cannot serve; pin them all to
@@ -81,7 +81,7 @@ spec:
     workerPoolRef:
       name: kagent-default
     snapshotPolicy:
-      location: s3://ate-snapshots/kagent/agent-workers/claude/
+      location: s3://${snapshot_bucket:=ate-snapshots}/kagent/agent-workers/claude/
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: Agent

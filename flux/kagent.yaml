@@ -19,7 +19,7 @@ spec:
     - name: agentgateway-config
     - name: substrate
   sourceRef:
-    kind: OCIRepository
+    kind: ${source_kind}
     name: agent
   postBuild:
     substituteFrom:

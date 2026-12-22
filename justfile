@@ -3,13 +3,54 @@ import '.just/cluster.just'
 
 ate_version := "v1.0.0"
 
+# The six reconcile roots, applied in dependency order by the deploy recipes.
+roots := "flux/agents-base.yaml flux/agentgateway.yaml flux/agentgateway-config.yaml flux/substrate.yaml flux/kagent.yaml flux/agents.yaml"
+
 # Deploy the agent stack to the local kind cluster
-deploy:
+deploy-local:
   #!/usr/bin/env bash
   set -euo pipefail
   dctl local cluster push --name agent
   just substrate-bootstrap
-  kubectl apply -f flux/agents-base.yaml -f flux/agentgateway.yaml -f flux/agentgateway-config.yaml -f flux/substrate.yaml -f flux/kagent.yaml -f flux/agents.yaml
+  just apply-roots OCIRepository
+
+# Deploy the agent stack to the DOKS cluster KUBECONFIG points at (${DOKS_CLUSTER:-doks}).
+# Needs DIGITALOCEAN_ACCESS_TOKEN (dctl reads it directly): `bws run -- just deploy-doks`.
+# Snapshots go to a dedicated Spaces bucket <cluster>-agent-snapshots with a bucket-scoped key,
+# not the in-cluster rustfs the kind deploy uses.
+deploy-doks:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  cluster="${DOKS_CLUSTER:-doks}"
+  bucket="${cluster}-agent-snapshots"
+  dctl flux source create agent --type git
+  just substrate-bootstrap
+  # Mint the bucket-scoped key (idempotent; rerun rotates it). `link` stores it with the
+  # platform's key names; atelet reads the AWS_* names.
+  dctl digitalocean space link "$bucket" --cluster "$cluster" --namespace ate-system \
+    --secret-name agent-spaces-link --configmap-name agent-spaces-target --secret-format barman
+  kubectl -n ate-system create secret generic kagent-spaces-credentials \
+    --from-literal=AWS_ACCESS_KEY_ID="$(kubectl -n ate-system get secret agent-spaces-link -o jsonpath='{.data.ACCESS_KEY_ID}' | base64 -d)" \
+    --from-literal=AWS_SECRET_ACCESS_KEY="$(kubectl -n ate-system get secret agent-spaces-link -o jsonpath='{.data.ACCESS_SECRET_KEY}' | base64 -d)" \
+    --dry-run=client -o yaml | kubectl apply -f -
+  # The roots substitute these (optional ConfigMap; the kind defaults live in the manifests).
+  kubectl -n flux-system create configmap agent-vars \
+    --from-literal=snapshot_bucket="$bucket" \
+    --from-literal=snapshot_endpoint="$(kubectl -n ate-system get configmap agent-spaces-target -o jsonpath='{.data.endpoint}')" \
+    --from-literal=snapshot_region="$(kubectl -n ate-system get configmap agent-spaces-target -o jsonpath='{.data.region}')" \
+    --from-literal=snapshot_path_style=false \
+    --from-literal=snapshot_secret=kagent-spaces-credentials \
+    --from-literal=rustfs_enabled=false \
+    --dry-run=client -o yaml | kubectl apply -f -
+  just apply-roots GitRepository
+
+# Apply the roots with ${source_kind} set to the kind of our own `agent` source (kubectl does
+# not substitute). It is ours, not cluster-vars' source_kind, which describes the platform's source.
+apply-roots source_kind:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  export source_kind={{source_kind}}
+  for f in {{roots}}; do envsubst '${source_kind}' < "$f"; echo; done | kubectl apply -f -
 
 # Agent Substrate's identity pools and API auth config (scripts/substrate-bootstrap.sh).
 # kubectl-ate generates the keys, so Flux can't; each step is skipped when it already

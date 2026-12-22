@@ -1,11 +1,13 @@
 ---
 # Shared base of the agent stack (./flux/agents-base): the namespace and databases. Applied
-# by `just deploy`. Like the platform's own roots it waits for readiness and substitutes ${...} values from the
-# cluster-vars ConfigMap. dependsOn cnpg-backup-destination so the platform has the
-# database-backup destination ready before our Cluster asks for the `db-backup`
-# ObjectStore. On kind the source is the OCIRepository `dctl local cluster push --name
-# agent` registers; a DOKS cluster would use a GitRepository (`dctl flux source create
-# agent`) and kind: GitRepository here.
+# by `just deploy-local` / `just deploy-doks`. Like the platform's own roots it waits for
+# readiness and substitutes ${...} values from the cluster-vars ConfigMap. dependsOn
+# cnpg-backup-destination so the platform has the database-backup destination ready before
+# our Cluster asks for the `db-backup` ObjectStore. The source is `agent`: an OCIRepository
+# on kind (`dctl local cluster push --name agent`), a GitRepository on DOKS (`dctl flux
+# source create agent`). The deploy recipes fill ${source_kind} with that kind before
+# applying, since kubectl does not substitute (cluster-vars' own source_kind is the
+# platform's source). All six roots do the same.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -21,7 +23,7 @@ spec:
   dependsOn:
     - name: cnpg-backup-destination
   sourceRef:
-    kind: OCIRepository
+    kind: ${source_kind}
     name: agent
   postBuild:
     substituteFrom:

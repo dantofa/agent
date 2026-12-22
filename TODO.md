@@ -55,6 +55,55 @@ model; result out: branch, PR, summary), so other harnesses can be added later.
 - [ ] End-to-end: one issue-to-PR task on local kind
 - [ ] Wire `just` recipes and a verify gate (`just cluster verify health` plus an agent smoke test)
 
+## TODO — SSO for the kagent UI (Zitadel)
+
+Goal: expose the kagent dashboard, or only the agent chat route, on local and prod behind
+Zitadel OIDC. Zitadel is deployed by `dantofa.auth` at `auth.${base_domain}`.
+
+What we found (kagent chart 1.0.2, Traefik, Zitadel):
+
+- The platform's Traefik has no OIDC middleware, and the DOKS ingress class is
+  `cloudflare-tunnel`, where Traefik `Middleware` does nothing. So use oauth2-proxy as the
+  reverse proxy behind a plain `Ingress`, as `dantofa.scout/docs/public-access.md` designs it.
+- The kagent chart bundles an `oauth2-proxy` subchart (`oauth2-proxy.enabled: true`). It
+  fronts the `kagent-ui` Service (port 8080) on 4180, with a branded login page and
+  `skip-jwt-bearer-tokens` for API clients. Values to set: `config.existingSecret`
+  (keys `client-id`, `client-secret`, `cookie-secret`), `OIDC_ISSUER_URL`, `OIDC_REDIRECT_URL`.
+- `config.server.auth.mode: trusted-proxy` makes the controller take the user from the
+  bearer JWT (claim `sub` by default). It does **not** verify the signature, so only
+  oauth2-proxy may reach the UI and controller Services (NetworkPolicy, not optional).
+  In that mode `X-User-Id` no longer selects the user, so A2A curl tests need a bearer token.
+- The UI is a static app on nginx. Its only forwards to the controller are `/api/`, `/a2a/`,
+  `/mcp` and `/.well-known/jwks.json`; everything else is static files. The chart has no
+  option to narrow them further.
+- The UI uses `/oauth2/userinfo` and `/oauth2/start`, which the subchart provides.
+
+Open questions:
+
+- Chat route only: the chart gives the whole dashboard. Narrowing needs an allowlist of the
+  `/api/` gRPC-web methods the chat page uses (seen in controller logs: `SessionService`,
+  `AgentService`, `HarnessService`, `A2AService/SendStreamingMessage`). **(verify against
+  the browser's network calls; needs an extra nginx or Traefik layer)**
+- Zitadel emits roles as a map claim (`urn:zitadel:iam:org:project:roles`) and only with the
+  project-audience scope. **(verify oauth2-proxy `--allowed-group` accepts it; otherwise a
+  Zitadel Action to flatten it)**
+- Local kind: pods resolve `auth.local.dantofa.dev` to their own loopback and do not trust
+  the local CA. Use `--skip-oidc-discovery` with in-cluster token/JWKS URLs, or a CoreDNS
+  rewrite plus `--provider-ca-file`. Prefer testing on a DOKS preview.
+- Cost control: each admitted user can spend the DeepSeek key. Per-user limits belong in an
+  agentgateway `rateLimit` policy.
+
+Steps:
+
+- [ ] Zitadel client: a `Terraform` object using `flux/terraform/zitadel-app` from `dantofa.auth` (`name: kagent`, role `kagent-user`, redirect `https://${base_domain}/kagent/oauth2/callback`); copy `client_id`/`client_secret` from `kagent-outputs` into the oauth2-proxy secret (ESO) plus a generated cookie secret
+- [ ] Decide the public path: `${base_domain}/kagent` (set `ui.basePath`) versus a dedicated host
+- [ ] Enable `oauth2-proxy` and `trusted-proxy` in `flux/kagent/release.yaml`; Ingress points at oauth2-proxy
+- [ ] NetworkPolicy: `kagent-ui` and `kagent-controller` reachable only from oauth2-proxy (and the in-cluster callers kagent needs, such as Substrate); confirm the CNI enforces it with a probe pod
+- [ ] Update the A2A smoke test to send a bearer token instead of `X-User-Id`
+- [ ] Decide dashboard versus chat-only; if chat-only, add the `/api/` method allowlist
+- [ ] Verify gates in `just verify`: unauthenticated `GET /` returns 302 to Zitadel; the controller Service is unreachable from another namespace; a user without `kagent-user` is refused after login
+- [ ] Per-user rate limit on the gateway if needed
+
 ## TODO — later
 
 - [ ] Second model (DeepSeek) through agentgateway; compare tool-calling behavior
