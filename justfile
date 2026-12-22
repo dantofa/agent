@@ -38,7 +38,6 @@ deploy-doks:
     --from-literal=snapshot_bucket="$bucket" \
     --from-literal=snapshot_endpoint="$(kubectl -n ate-system get configmap agent-spaces-target -o jsonpath='{.data.endpoint}')" \
     --from-literal=snapshot_region="$(kubectl -n ate-system get configmap agent-spaces-target -o jsonpath='{.data.region}')" \
-    --from-literal=snapshot_path_style=false \
     --from-literal=snapshot_secret=kagent-spaces-credentials \
     --from-literal=rustfs_enabled=false \
     --dry-run=client -o yaml | kubectl apply -f -

@@ -83,7 +83,8 @@ spec:
       backend: s3
       endpoint: ${snapshot_endpoint:=http://rustfs.ate-system.svc:9000}
       region: ${snapshot_region:=us-east-1}
-      pathStyle: ${snapshot_path_style:=true}
+      # Path-style works on Spaces too.
+      pathStyle: true
       credentialsSecret: ${snapshot_secret:=kagent-rustfs-credentials}
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
@@ -122,7 +123,7 @@ spec:
         - name: AWS_ENDPOINT_URL
           value: ${snapshot_endpoint:=http://rustfs.ate-system.svc:9000}
         - name: AWS_S3_USE_PATH_STYLE
-          value: !!str ${snapshot_path_style:=true}
+          value: "true"
         - name: AWS_ACCESS_KEY_ID
           valueFrom:
             secretKeyRef:
